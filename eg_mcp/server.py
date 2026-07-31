@@ -14,13 +14,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer  # mcp>=2.0 (구 FastMCP 후속)
 
 from .bootstrap import bootstrap, graph_db_path
 
 bootstrap()  # PYTHONPATH + 더미 env
 
-mcp = FastMCP("experience-graph")
+mcp = MCPServer("experience-graph")
 
 
 # ─────────────────────────── Experience Graph ───────────────────────────
