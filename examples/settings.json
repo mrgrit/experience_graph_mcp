@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/ABS/PATH/experience_graph_mcp/.venv/bin/python /ABS/PATH/experience_graph_mcp/hooks/inject_eg.py"
+          }
+        ]
+      }
+    ]
+  }
+}

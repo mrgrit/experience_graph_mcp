@@ -1,0 +1,6 @@
+# experience_graph_mcp 런타임 의존성
+mcp>=1.2.0
+# bastion 코드 재사용에 필요한 런타임 deps (bastion Dockerfile 과 동일 집합)
+httpx>=0.27
+pydantic>=2
+pyyaml>=6

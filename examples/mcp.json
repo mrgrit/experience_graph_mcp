@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "experience-graph": {
+      "command": "/ABS/PATH/experience_graph_mcp/.venv/bin/python",
+      "args": ["-m", "eg_mcp.server"],
+      "cwd": "/ABS/PATH/experience_graph_mcp",
+      "env": {
+        "BASTION_SRC": "/home/ccc/el34/bastion/src",
+        "EG_MODE": "full"
+      }
+    }
+  }
+}
