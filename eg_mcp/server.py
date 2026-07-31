@@ -14,17 +14,40 @@ from __future__ import annotations
 
 from typing import Any
 
-from mcp.server import MCPServer  # mcp>=2.0 (구 FastMCP 후속)
+# ── mcp SDK 버전 호환 (1.x FastMCP / 2.x MCPServer 모두 지원) ──
+try:
+    from mcp.server import MCPServer as _Server   # mcp>=2.0
+except ImportError:                                # pragma: no cover
+    from mcp.server.fastmcp import FastMCP as _Server  # mcp 1.x
+
+try:
+    from mcp.types import ToolAnnotations
+except Exception:  # pragma: no cover
+    ToolAnnotations = None  # type: ignore
 
 from .bootstrap import bootstrap, graph_db_path
 
 bootstrap()  # PYTHONPATH + 더미 env
 
-mcp = MCPServer("experience-graph")
+mcp = _Server("experience-graph")
+
+
+def tool(*, readonly: bool = False, destructive: bool = False):
+    """버전 무관 tool 데코레이터. 지원되면 read-only/destructive 힌트를 붙여
+    Claude Code 승인 UX 가 위험 도구(skill_run)를 구분하도록 한다."""
+    kw: dict = {}
+    if ToolAnnotations is not None:
+        kw["annotations"] = ToolAnnotations(
+            readOnlyHint=readonly, destructiveHint=destructive
+        )
+    try:
+        return mcp.tool(**kw)
+    except TypeError:  # 이 버전이 annotations 미지원
+        return mcp.tool()
 
 
 # ─────────────────────────── Experience Graph ───────────────────────────
-@mcp.tool()
+@tool(readonly=True)
 def eg_search(query: str, eg_mode: str = "full", char_budget: int = 2800) -> str:
     """Experience Graph(장기 메모리)를 조회해 관련 과거 경험/정책/플레이북/자산/앵커를
     system-prompt 에 넣기 좋은 markdown 으로 반환한다. 새 작업 착수 전에 먼저 호출할 것.
@@ -41,7 +64,7 @@ def eg_search(query: str, eg_mode: str = "full", char_budget: int = 2800) -> str
     return f"<!-- EG hits={hits} mode={eg_mode} -->\n{md}"
 
 
-@mcp.tool()
+@tool()
 def eg_record_task(task_message: str, skills_used: list[str] | None = None,
                    mitre_ids: list[str] | None = None, success: bool = True,
                    score: float = 0.0, evidence_excerpt: str = "",
@@ -58,7 +81,7 @@ def eg_record_task(task_message: str, skills_used: list[str] | None = None,
     return node_id or "(기록 안 됨: task_message 비어있음)"
 
 
-@mcp.tool()
+@tool()
 def eg_record_finding(category: str, severity: str, evidence: str,
                       mitre_id: str = "", suggested_action: str = "") -> str:
     """탐지/취약점 등 finding 을 Experience Graph 에 기록한다."""
@@ -71,7 +94,7 @@ def eg_record_finding(category: str, severity: str, evidence: str,
     return node_id or "(기록 안 됨: category 비어있음)"
 
 
-@mcp.tool()
+@tool()
 def eg_record_observation(asset_id: str, observation_type: str, evidence: str) -> str:
     """자산에 대한 관찰(observation)을 Experience Graph 에 기록한다."""
     from bastion.kg_recorder import get_recorder  # type: ignore
@@ -83,7 +106,7 @@ def eg_record_observation(asset_id: str, observation_type: str, evidence: str) -
     return node_id or "(기록 안 됨: asset_id/observation_type 비어있음)"
 
 
-@mcp.tool()
+@tool(readonly=True)
 def eg_stats() -> dict:
     """Experience Graph 의 노드/엣지 통계와 DB 경로를 반환한다."""
     from bastion.graph import get_graph  # type: ignore
@@ -97,7 +120,7 @@ def eg_stats() -> dict:
 
 
 # ─────────────────────────────── Skills ─────────────────────────────────
-@mcp.tool()
+@tool(readonly=True)
 def skill_list() -> list[dict]:
     """bastion 의 보안 Skill 목록(이름·설명·대상·승인필요 여부)을 반환한다."""
     from bastion.skills import SKILLS  # type: ignore
@@ -113,7 +136,7 @@ def skill_list() -> list[dict]:
     ]
 
 
-@mcp.tool()
+@tool(readonly=True)
 def skill_preview(name: str, params: dict[str, Any] | None = None) -> dict:
     """Skill 을 실행하지 않고 실제 명령·대상·위험도(LOW/MEDIUM/HIGH)를 미리 본다.
     파괴적 Skill(configure_nftables/deploy_rule/shell) 실행 전 반드시 확인할 것."""
@@ -123,7 +146,7 @@ def skill_preview(name: str, params: dict[str, Any] | None = None) -> dict:
     return preview_skill(name, params or {}, INTERNAL_IPS)
 
 
-@mcp.tool()
+@tool(destructive=True)
 def skill_run(name: str, params: dict[str, Any] | None = None) -> dict:
     """bastion Skill 을 실제 실행한다(SubAgent A2A/SSH 경유). 위험 Skill 은 skill_preview 로
     먼저 검토하라. LLM 이 필요한 Skill(analyze_logs 등)은 이 래퍼에선 동작하지 않는다 —
