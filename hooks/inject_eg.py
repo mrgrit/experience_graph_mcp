@@ -41,10 +41,22 @@ def main() -> int:
         from bastion.kg_context import get_builder, KGContextBuilder  # type: ignore
 
         result = get_builder().build(prompt, eg_mode=eg_mode)
+        if result and result.get("anchors"):
+            result["anchors"] = [a for a in result["anchors"] if not str(a.get("label", "")).startswith("verified:")]
         md = KGContextBuilder.format(result, char_budget=2800)
         hits = (result or {}).get("_metrics", {}).get("hits", 0)
     except Exception:
         return 0  # silent fallback
+
+    try:   # 검증된 경험(통과한 실행의 절차)을 앞에 둔다
+        from eg_mcp import verified
+        from eg_mcp.bootstrap import graph_db_path
+        found = verified.search_verified(graph_db_path(), query=prompt, limit=2) if eg_mode in ("full", "experience") else []
+        proven = verified.format_verified(found, char_budget=4000)
+        hits += len(found)
+    except Exception:
+        proven = ""
+    md = "\n\n".join(part for part in (proven, md) if part)
 
     if md:
         # UserPromptSubmit 훅의 stdout 은 그대로 컨텍스트에 추가된다.
